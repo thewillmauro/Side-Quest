@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #0b0f14;
+  --color-panel: #141b24;
+  --color-line: #263241;
+  --color-ink: #eef3f8;
+  --color-mint: #3ecf8e;
+  --color-gold: #ffcc4d;
+  --color-pink: #ff5c8a;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: "Press Start 2P", ui-monospace, monospace;
+}
+
+html, body { background: var(--color-night); color: var(--color-ink); }
+body {
+  font-family: var(--font-display); -webkit-font-smoothing: antialiased;
+  background-image: radial-gradient(rgba(62,207,142,.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.pixel { font-family: var(--font-pixel); letter-spacing: .02em; }
+.card { background: var(--color-panel); border: 2px solid var(--color-line); border-radius: 18px; box-shadow: 0 6px 0 #05080c; }
+.btn { border: 2px solid #05080c; border-radius: 14px; box-shadow: 0 5px 0 #05080c; transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #05080c; }
+.glow { text-shadow: 0 0 18px rgba(62,207,142,.6); }
+@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.float { animation: float 3s ease-in-out infinite; }
+@keyframes shine { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+.shine { background: linear-gradient(90deg, #ffcc4d, #fff3c4, #ffcc4d); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 3s linear infinite; }
