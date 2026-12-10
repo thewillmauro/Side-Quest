@@ -95,10 +95,11 @@ export default function Me() {
     if (me) load(me.id);
   }
 
-  const QuestCard = ({ q, picked }: { q: Quest; picked?: boolean }) => {
+  // Plain function, not a component: a component defined in render remounts on every keystroke.
+  const questCard = (q: Quest, picked?: boolean) => {
     const s = sp.get(q.sponsor_id); const sub = subBy.get(q.id); const isWon = sub?.status === "won";
     return (
-      <motion.div layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+      <motion.div key={q.id} layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
         className="card p-4" style={isWon ? { borderColor: "#ffcc4d" } : picked ? { borderColor: s?.color } : undefined}>
         <div className="flex items-center gap-2 text-sm font-bold" style={{ color: s?.color }}>
           <span>{s?.emoji}</span><span>{s?.name}&apos;s problem</span>
@@ -162,11 +163,11 @@ export default function Me() {
           </motion.p>
         )}
       </AnimatePresence>
-      <div className="mt-3 flex flex-col gap-4">{mine.map((q) => <QuestCard key={q.id} q={q} picked />)}</div>
+      <div className="mt-3 flex flex-col gap-4">{mine.map((q) => questCard(q, true))}</div>
 
       {rest.length > 0 && <>
         <h2 className="pixel mt-10 text-xs text-ink/50">MORE PROBLEMS</h2>
-        <div className="mt-3 flex flex-col gap-4">{rest.map((q) => <QuestCard key={q.id} q={q} />)}</div>
+        <div className="mt-3 flex flex-col gap-4">{rest.map((q) => questCard(q))}</div>
       </>}
     </main>
   );
