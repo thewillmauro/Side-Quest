@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const { text } = await generateText({
       model: MODEL,
       prompt: `You match builders at a NYC hackathon with real problems posted by sponsors. Solving one wins points and starts a relationship with that sponsor.
-Builder: ${me.name}. Building: ${me.building}. What would help most tonight: ${me.need}.
+Builder: ${me.name}.${me.building ? ` About them: ${me.building}.` : " We know nothing else about them, so pick a varied, beginner-friendly mix."}
 Quests:
 ${qs.map((q, i) => `${i}. [${q.sponsors?.name}] ${q.title} — ${q.detail ?? ""} (sponsor wants to meet: ${q.sponsors?.wants ?? "anyone"})`).join("\n")}
 Pick the 3 problems this builder is best placed to solve, preferring different sponsors. For each, write one punchy sentence (max 18 words, no emojis) on why they are the right person for it.
@@ -36,7 +36,7 @@ Return ONLY JSON: [{"i": number, "reason": string}]`,
   if (picks.length === 0) {
     const seen = new Set<string>();
     picks = qs.filter((q) => { const s = q.sponsors?.name ?? ""; if (seen.has(s)) return false; seen.add(s); return true; })
-      .slice(0, 3).map((q) => ({ quest_id: q.id, reason: `${q.sponsors?.name} wants to meet people building things like ${me.building}.` }));
+      .slice(0, 3).map((q) => ({ quest_id: q.id, reason: me.building ? `${q.sponsors?.name} wants to meet people building things like ${me.building}.` : `${q.sponsors?.name} wants builders like you on this one.` }));
   }
 
   await admin.from("picks").upsert(picks.map((p) => ({ profile_id: id, ...p })));

@@ -159,7 +159,7 @@ export default function SponsorPage() {
                 {s.avatar_url ? <img src={s.avatar_url} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="text-2xl">🧑‍💻</span>}
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{s.name} {s.status === "won" && "🏆"}</p>
-                  <p className="truncate text-sm text-ink/60">Building {s.building} · needs {s.need}</p>
+                  {(s.building || s.need) && <p className="truncate text-sm text-ink/60">{[s.building && `Building ${s.building}`, s.need && `needs ${s.need}`].filter(Boolean).join(" · ")}</p>}
                 </div>
                 {s.luma_url && <a href={s.luma_url} target="_blank" rel="noreferrer" className="text-sm font-bold text-mint underline">Luma ↗</a>}
               </motion.div>

@@ -71,3 +71,9 @@ where p.is_demo
   and (select count(*) from profiles where is_demo) > 0
   and not exists (select 1 from completions c join profiles x on x.id = c.profile_id where x.is_demo)
 limit 7;
+
+-- Sample GitHub accounts for the demo sponsors (fictional)
+update sponsors set github = v.gh from (values
+  ('parcelbird', 'parcelbird-demo'), ('fernleaf', 'fernleaf-health-demo'),
+  ('tidewater', 'tidewater-bank-demo'), ('kiln', 'kiln-games-demo')
+) as v(slug, gh) where sponsors.slug = v.slug and sponsors.github is null;

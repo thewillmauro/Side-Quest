@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import confetti from "canvas-confetti";
-import { usd, supabase, PROFILE_COLS, type Completion, type Pick, type Profile, type Quest, type Sponsor } from "@/lib/supabase";
+import { ghUrl, ordinal, standings, usd, supabase, PROFILE_COLS, type Completion, type EventPrize, type Pick, type Profile, type Quest, type Sponsor } from "@/lib/supabase";
 
 export default function Me() {
   const router = useRouter();
@@ -13,17 +13,20 @@ export default function Me() {
   const [picks, setPicks] = useState<Pick[]>([]);
   const [done, setDone] = useState<Completion[]>([]);
   const [allDone, setAllDone] = useState<Completion[]>([]);
+  const [prizes, setPrizes] = useState<EventPrize[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async (uid: string) => {
-    const [{ data: s }, { data: q }, { data: p }, { data: c }] = await Promise.all([
+    const [{ data: s }, { data: q }, { data: p }, { data: c }, { data: e }] = await Promise.all([
       supabase.from("sponsors").select("*"),
       supabase.from("quests").select("*").order("points", { ascending: false }),
       supabase.from("picks").select("*").eq("profile_id", uid),
       supabase.from("completions").select("*"),
+      supabase.from("event_prizes").select("*").order("place"),
     ]);
+    setPrizes((e ?? []) as EventPrize[]);
     setSponsors((s ?? []) as Sponsor[]); setQuests((q ?? []) as Quest[]); setPicks((p ?? []) as Pick[]);
     setAllDone((c ?? []) as Completion[]); setDone(((c ?? []) as Completion[]).filter((x) => x.profile_id === uid));
   }, []);
@@ -39,6 +42,7 @@ export default function Me() {
       setMe(p as Profile);
       await load(uid);
       ch.on("postgres_changes", { event: "*", schema: "public", table: "picks" }, () => load(uid))
+        .on("postgres_changes", { event: "*", schema: "public", table: "event_prizes" }, () => load(uid))
         .on("postgres_changes", { event: "*", schema: "public", table: "completions" }, (p) => {
           const c = p.new as Completion;
           if (c?.profile_id === uid && c.status === "won" && p.eventType === "UPDATE")
@@ -56,11 +60,10 @@ export default function Me() {
   const reasons = new Map(picks.map((p) => [p.quest_id, p.reason]));
   const won = done.filter((d) => d.status === "won");
   const points = won.reduce((s, d) => s + (qPts.get(d.quest_id) ?? 0), 0);
-  const rank = useMemo(() => {
-    const tot = new Map<string, number>();
-    allDone.filter((d) => d.status === "won").forEach((d) => tot.set(d.profile_id, (tot.get(d.profile_id) ?? 0) + (qPts.get(d.quest_id) ?? 0)));
-    return [...tot.values()].filter((v) => v > points).length + 1;
-  }, [allDone, qPts, points]);
+  const board = useMemo(() => standings(allDone, qPts), [allDone, qPts]);
+  const myIdx = board.findIndex((b) => b.id === me?.id);
+  const rank = myIdx === -1 ? board.length + 1 : myIdx + 1;
+  const myPrize = myIdx === -1 ? undefined : prizes[myIdx];
   const mine = quests.filter((q) => reasons.has(q.id));
   const rest = quests.filter((q) => !reasons.has(q.id));
 
@@ -103,6 +106,7 @@ export default function Me() {
         className="card p-4" style={isWon ? { borderColor: "#ffcc4d" } : picked ? { borderColor: s?.color } : undefined}>
         <div className="flex items-center gap-2 text-sm font-bold" style={{ color: s?.color }}>
           <span>{s?.emoji}</span><span>{s?.name}&apos;s problem</span>
+          {s?.github && <a href={ghUrl(s.github)!} target="_blank" rel="noreferrer" className="text-xs font-normal text-ink/50 underline">github.com/{s.github}</a>}
           <span className="pixel ml-auto text-[10px] text-gold">+{q.points}</span>
         </div>
         <p className="mt-2 text-xl font-bold">{isWon && "🏆 "}{q.title}</p>
@@ -154,6 +158,35 @@ export default function Me() {
         </div>
         <motion.p key={points} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className="pixel shine text-xl">{points}</motion.p>
       </div>
+
+      {prizes.length > 0 && (
+        <div className="card mt-4 p-4" style={{ borderColor: "#ffcc4d" }}>
+          <div className="flex items-baseline">
+            <h2 className="pixel text-[10px] text-gold">GRAND PRIZES · MOST POINTS WINS</h2>
+          </div>
+          <div className="mt-3 flex flex-col gap-2">
+            {prizes.map((pz) => {
+              const ps = pz.sponsor_id ? sp.get(pz.sponsor_id) : undefined; const mineNow = pz.place === rank && points > 0;
+              return (
+                <div key={pz.place} className={`flex items-center gap-3 rounded-xl px-3 py-2 ${mineNow ? "bg-gold/20" : "bg-night/60"}`}>
+                  <span className="pixel w-10 text-[10px] text-ink/60">{ordinal(pz.place)}</span>
+                  <span className="pixel text-sm text-[#9fd67f]">{usd(pz.amount_cents)}</span>
+                  <span className="ml-auto truncate text-right text-sm text-ink/60">
+                    {ps ? <>{ps.emoji} {ps.name}{ps.github && <> · <a href={ghUrl(ps.github)!} target="_blank" rel="noreferrer" className="underline">github</a></>}</> : "Event prize"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-sm font-bold">
+            {myPrize && points > 0
+              ? <span className="text-gold">You&apos;re in {ordinal(rank)}. Hold it to win {usd(myPrize.amount_cents)} 🏆</span>
+              : points > 0
+                ? <span className="text-ink/70">You&apos;re {ordinal(rank)}. {board[prizes.length - 1] ? `${board[prizes.length - 1].pts - points + 1} more points gets you into the money.` : "Solve one more to get into the money."}</span>
+                : <span className="text-ink/70">Solve a problem below to get on the board.</span>}
+          </p>
+        </div>
+      )}
 
       <h2 className="pixel mt-8 text-xs text-mint">PICKED FOR YOU</h2>
       <AnimatePresence>

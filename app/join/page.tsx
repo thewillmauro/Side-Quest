@@ -15,8 +15,6 @@ export default function Join() {
   const [lumaMsg, setLumaMsg] = useState("");
   const [luma, setLuma] = useState<Luma | null>(null);
   const [name, setName] = useState("");
-  const [building, setBuilding] = useState("");
-  const [need, setNeed] = useState("");
   const [optIn, setOptIn] = useState(true);
 
   useEffect(() => {
@@ -35,7 +33,7 @@ export default function Join() {
       const r = await fetch(`/api/luma?url=${encodeURIComponent(lumaInput)}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      setLuma(j); setName((n) => n || j.name); setBuilding((b) => b || j.bio);
+      setLuma(j); setName((n) => n || j.name);
     } catch (e: unknown) {
       setLumaMsg(e instanceof Error ? e.message : "Couldn't reach Luma. Just type it in!");
     } finally { setLumaBusy(false); }
@@ -53,7 +51,7 @@ export default function Join() {
       }
       const id = s.session!.user.id;
       const { error } = await supabase.from("profiles").upsert({
-        id, name: name.trim(), building: building.trim(), need: need.trim(), opt_in: optIn,
+        id, name: name.trim(), building: luma?.bio?.trim() ?? "", need: "", opt_in: optIn,
         avatar_url: luma?.avatar_url ?? `https://api.dicebear.com/9.x/pixel-art/svg?seed=${encodeURIComponent(name.trim().replace(/ /g, "-"))}`,
         luma_url: luma?.luma_url ?? null,
       });
@@ -74,7 +72,7 @@ export default function Join() {
       <motion.div initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", bounce: 0.5 }}>
         <div className="float inline-block text-6xl">🗺️</div>
         <h1 className="pixel glow mt-4 text-3xl leading-snug text-mint">SIDE<br />QUEST</h1>
-        <p className="mt-3 text-lg text-ink/70">Get 3 quests picked for what you're building. Each one is a real conversation with a sponsor. Climb the board.</p>
+        <p className="mt-3 text-lg text-ink/70">Get 3 sponsor problems picked for you. Each one is a real conversation with a sponsor. Top 3 on the board win cash.</p>
       </motion.div>
 
       <div className="mt-8">
@@ -109,8 +107,6 @@ export default function Join() {
       <motion.form onSubmit={submit} className="mt-5 flex flex-col gap-4" initial="hidden" animate="show"
         variants={{ show: { transition: { staggerChildren: 0.08, delayChildren: 0.2 } } }}>
         <motion.input variants={item} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required maxLength={60} className={field} />
-        <motion.input variants={item} value={building} onChange={(e) => setBuilding(e.target.value)} placeholder="What are you building?" required maxLength={140} className={field} />
-        <motion.input variants={item} value={need} onChange={(e) => setNeed(e.target.value)} placeholder="What would help you most tonight?" required maxLength={140} className={field} />
         <motion.label variants={item} className="flex items-center gap-3 text-ink/80">
           <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="h-5 w-5 accent-mint" />
           Sponsors I meet can follow up with me after

@@ -5,10 +5,11 @@ Sponsors post real problems. Builders scan in, AI picks the 3 problems each pers
 - `/live`: projector. QR code, leaderboard, live feed, sponsor engagement bars, "PROBLEM SOLVED" overlay with announcer voice. Click once to turn on sound. Press **F** for a 5-minute Final Round.
 - `/join`: attendee signup (anonymous, Luma profile prefill, follow-up opt-in)
 - `/me`: your AI-picked problems, submit a link or answer, watch for the win
+- `/organizer`: organizer setup (PIN). Set the grand prizes for the top of the leaderboard (e.g. $10k / $5k / $2.5k) and which company puts up each one, add sponsors with their GitHub accounts, and add or edit their problems
 - `/sponsor`: sponsor HQ (PIN). Review and award solutions, "Go find" list of builders the AI picked for your problems, leads with CSV copy (opted-in only)
 
 ## Setup (~10 min)
-1. **Supabase**: new project → SQL Editor → run `supabase/schema.sql` (creates tables and seeds Supabase, Vercel and Codex with sample problems. Edit the seed to match the real sponsors).
+1. **Supabase**: new project → SQL Editor → run `supabase/schema.sql` (already set up? just run `supabase/prizes.sql` to add grand prizes and sponsor GitHub) (creates tables and seeds Supabase, Vercel and Codex with sample problems. Edit the seed to match the real sponsors).
    Authentication → Sign In / Providers → enable **Anonymous sign-ins**.
 2. `npm install`, copy `.env.example` to `.env.local`, fill in keys and a `SPONSOR_PIN`.
 3. **Vercel**: `npx vercel`, add the same env vars, set `NEXT_PUBLIC_SITE_URL` to the production URL, redeploy.

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import confetti from "canvas-confetti";
-import { usd, supabase, PROFILE_COLS, type Completion, type Profile, type Quest, type Sponsor } from "@/lib/supabase";
+import { ordinal, standings, usd, supabase, PROFILE_COLS, type Completion, type EventPrize, type Profile, type Quest, type Sponsor } from "@/lib/supabase";
 import { coin, horn, levelUp, say, unlockAudio } from "@/lib/sound";
 
 const first = (n?: string) => (n ?? "Someone").split(" ")[0];
@@ -20,6 +20,7 @@ export default function Live() {
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [subs, setSubs] = useState<Completion[]>([]);
+  const [prizes, setPrizes] = useState<EventPrize[]>([]);
   const [url, setUrl] = useState("");
   const [live, setLive] = useState(false);
   const [wins, setWins] = useState<Completion[]>([]);
@@ -54,6 +55,8 @@ export default function Live() {
   useEffect(() => {
     setUrl(`${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}/join`);
     (async () => {
+      const loadPrizes = () => supabase.from("event_prizes").select("*").order("place").then(({ data }) => setPrizes((data ?? []) as EventPrize[]));
+      loadPrizes();
       const [{ data: ps }, { data: ss }, { data: qs }, { data: cs }] = await Promise.all([
         supabase.from("profiles").select(PROFILE_COLS).order("created_at"),
         supabase.from("sponsors").select("*"),
@@ -66,6 +69,10 @@ export default function Live() {
     })();
 
     const ch = supabase.channel("live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "event_prizes" }, () =>
+        supabase.from("event_prizes").select("*").order("place").then(({ data }) => setPrizes((data ?? []) as EventPrize[])))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sponsors" }, (p) =>
+        setSponsors((xs) => xs.map((x) => (x.id === (p.new as Sponsor).id ? (p.new as Sponsor) : x))))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "profiles" }, (p) => {
         const row = p.new as Profile;
         setPeople((xs) => (xs.some((x) => x.id === row.id) ? xs : [...xs, row]));
@@ -139,11 +146,8 @@ export default function Live() {
     return () => clearInterval(t);
   }, [auto, demoPin]);
 
-  const scores = useMemo(() => {
-    const t = new Map<string, number>();
-    subs.filter((c) => c.status === "won").forEach((c) => t.set(c.profile_id, (t.get(c.profile_id) ?? 0) + (qById.get(c.quest_id)?.points ?? 0)));
-    return [...t.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
-  }, [subs, qById]);
+  const scores = useMemo(() => standings(subs, new Map(quests.map((q) => [q.id, q.points]))).slice(0, 7).map((x) => [x.id, x.pts] as const), [subs, quests]);
+  const grand = prizes.reduce((a, p) => a + p.amount_cents, 0);
   const guilds = useMemo(() => sponsors.map((s) => {
     const mine = subs.filter((c) => qById.get(c.quest_id)?.sponsor_id === s.id);
     return { s, subs: mine.length, solved: mine.filter((c) => c.status === "won").length, builders: new Set(mine.map((c) => c.profile_id)).size };
@@ -202,8 +206,25 @@ export default function Live() {
         <p className="mt-3 text-lg text-ink/70">Solve real problems for the sponsors. Win points. Get noticed.</p>
         <div className="card mt-5 bg-ink p-4">{url && <QRCodeSVG value={url} size={280} bgColor="#eef3f8" fgColor="#0b0f14" className="h-auto w-full" />}</div>
         <p className="pixel mt-4 text-center text-sm text-gold">SCAN TO PLAY</p>
+        {prizes.length > 0 && (
+          <div className="card mt-4 p-4" style={{ borderColor: "#ffcc4d" }}>
+            <p className="pixel text-center text-[10px] text-gold">TOP {prizes.length} WIN {usd(grand)}</p>
+            <div className="mt-2 flex flex-col gap-1">
+              {prizes.map((pz) => {
+                const ps = pz.sponsor_id ? sById.get(pz.sponsor_id) : undefined;
+                return (
+                  <div key={pz.place} className="flex items-center gap-2 text-lg">
+                    <span className="pixel w-10 text-[10px] text-ink/60">{ordinal(pz.place)}</span>
+                    <span className="pixel text-sm text-[#9fd67f]">{usd(pz.amount_cents)}</span>
+                    <span className="ml-auto truncate text-sm" style={{ color: ps?.color }}>{ps ? `${ps.emoji} ${ps.name}` : ""}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="card mt-4 p-4 text-center" style={{ borderColor: "#85bb65" }}>
-          <p className="pixel text-[10px] text-[#9fd67f]">CASH PRIZE POOL</p>
+          <p className="pixel text-[10px] text-[#9fd67f]">PROBLEM BOUNTIES</p>
           <motion.p key={pool} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="pixel mt-2 text-3xl text-[#9fd67f]">{usd(pool)}</motion.p>
           <p className="mt-1 text-sm text-ink/60">{usd(paid)} paid out via Stripe</p>
         </div>
@@ -239,6 +260,7 @@ export default function Live() {
                     <p className="truncate text-2xl font-bold">{p?.name ?? "…"}</p>
                     <p className="truncate text-ink/50">{p?.building}</p>
                   </div>
+                  {prizes[i] && <span className="pixel rounded-lg bg-[#85bb65]/20 px-2 py-1 text-xs text-[#9fd67f]">{usd(prizes[i].amount_cents)}</span>}
                   <motion.span key={pts} initial={{ scale: 1.8 }} animate={{ scale: 1 }} className={`pixel text-2xl ${i === 0 ? "shine" : "text-mint"}`}>{pts}</motion.span>
                 </motion.div>
               );
@@ -271,6 +293,7 @@ export default function Live() {
               <div className="flex items-center gap-3">
                 <span className="text-3xl">{s.emoji}</span>
                 <span className="text-2xl font-bold" style={{ color: s.color }}>{s.name}</span>
+                {s.github && <span className="ml-auto truncate text-sm text-ink/45">github.com/{s.github}</span>}
               </div>
               <div className="mt-3 h-4 overflow-hidden rounded-full bg-night">
                 <motion.div animate={{ width: `${(builders / maxB) * 100}%` }} transition={{ type: "spring", stiffness: 60 }}
